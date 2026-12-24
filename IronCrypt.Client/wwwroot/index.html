@@ -7,7 +7,8 @@
     <title>Iron Crypt</title>
     <base href="/" />
     <link rel="preload" id="webassembly" />
-    <link rel="stylesheet" href="css/app.css" />
+    <!-- ?v=2 skips copies cached before nginx sent no-cache (Dec 2026); since then browsers revalidate, so no need to bump it -->
+    <link rel="stylesheet" href="css/app.css?v=2" />
     <script type="importmap"></script>
 </head>
 
@@ -34,7 +35,7 @@
         }
       })();
     </script>
-    <script src="js/gameInterop.js"></script>
+    <script src="js/gameInterop.js?v=2"></script>
     <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
 </body>
 
