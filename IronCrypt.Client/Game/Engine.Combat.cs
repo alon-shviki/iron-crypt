@@ -81,6 +81,7 @@ public partial class Engine
         Array.Clear(Owned);
         Owned[0] = true;
         for (var i = 0; i < Mag.Length; i++) Mag[i] = Weapons[i].MagSize;
+        ResetStats();
         Cooldown = ReloadLeft = SwitchLeft = MuzzleFlash = Recoil = HurtFlash = Shake = 0;
     }
 
@@ -144,6 +145,8 @@ public partial class Engine
         }
 
         Mag[Weapon]--;
+        Shots++;
+        _shotHit = false;
         Cooldown = gun.Cooldown;
         MuzzleFlash = FlashTime;
         Recoil = Math.Min(1, Recoil + gun.Kick);
@@ -306,6 +309,7 @@ public partial class Engine
     {
         var damage = Weapons[3].Damage;
         _shotKills = 0;
+        _shotHit = false;
         Explosions.Add(new Explosion { X = x, Y = y, Z = z });
         Sounds.Add(Sfx.Explosion);
         Shake = 0.3;
@@ -322,7 +326,7 @@ public partial class Engine
 
         var self = Math.Sqrt((Px - x) * (Px - x) + (Py - y) * (Py - y));
         if (self < SplashRadius && Level.LineOfSight(x, y, Px, Py))
-            Hurt((int)(damage * SelfSplash * (1 - self / SplashRadius)));
+            Hurt((int)(damage * SelfSplash * (1 - self / SplashRadius)), "your own rocket", x, y);
     }
 
     /// <summary>Called for every kill: adds up the style bonuses and announces them.</summary>
@@ -337,7 +341,11 @@ public partial class Engine
             bonus += points;
         }
 
-        if (hit.Head) Add("HEADSHOT", HeadshotBonus);
+        if (hit.Head)
+        {
+            Headshots++;
+            Add("HEADSHOT", HeadshotBonus);
+        }
         if (hit.Banked) Add("BANK SHOT", BankShotBonus);
         if (hit.Distance >= LongShotRange) Add("LONG SHOT", LongShotBonus);
         if (Math.Abs(_spin) >= SpinNeeded) Add("SPIN SHOT", SpinShotBonus);
@@ -351,10 +359,13 @@ public partial class Engine
         Sounds.Add(Sfx.Trick);
     }
 
-    /// <summary>Damage to the player. Armor soaks half of it while it lasts.</summary>
-    public void Hurt(int damage)
+    /// <summary>Damage to the player. Armor soaks half of it while it lasts. The source feeds the HUD: who did it and from where.</summary>
+    public void Hurt(int damage, string by = "", double fromX = double.NaN, double fromY = double.NaN)
     {
         if (Dead) return;
+        HurtBy = by;
+        (HurtX, HurtY) = (fromX, fromY);
+        HurtDirection = double.IsNaN(fromX) ? 0 : HurtDirectionTime;
         var soaked = Math.Min(Armor, damage / 2);
         Armor -= soaked;
         Health = Math.Max(0, Health - (damage - soaked));
@@ -371,27 +382,27 @@ public partial class Engine
             case PickupKind.Health:
                 if (Health >= MaxHealth) return false;
                 Health = Math.Min(MaxHealth, Health + 25);
-                Say("Health +25");
+                Log("Health +25");
                 break;
             case PickupKind.Armor:
                 if (Armor >= MaxArmor) return false;
                 Armor = Math.Min(MaxArmor, Armor + 50);
-                Say("Armor +50");
+                Log("Armor +50");
                 break;
             case PickupKind.Bullets:
                 if (Bullets >= MaxBullets) return false;
                 Bullets = Math.Min(MaxBullets, Bullets + 30);
-                Say("Bullets +30");
+                Log("Bullets +30");
                 break;
             case PickupKind.Shells:
                 if (Shells >= MaxShells) return false;
                 Shells = Math.Min(MaxShells, Shells + 8);
-                Say("Shells +8");
+                Log("Shells +8");
                 break;
             case PickupKind.Rockets:
                 if (Rockets >= MaxRockets) return false;
                 Rockets = Math.Min(MaxRockets, Rockets + 4);
-                Say("Rockets +4");
+                Log("Rockets +4");
                 break;
             case PickupKind.Shotgun:
                 return TakeWeapon(1, shells: 8, bullets: 0, rockets: 0);
@@ -413,7 +424,7 @@ public partial class Engine
         Bullets = Math.Min(MaxBullets, Bullets + bullets);
         if (Owned[index])
         {
-            Say($"{Weapons[index].Name} ammo");
+            Log($"{Weapons[index].Name} ammo");
             Sounds.Add(Sfx.Pickup);
             return true;
         }

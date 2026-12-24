@@ -24,6 +24,7 @@ CI (`ci / build`) runs format check, build, a vulnerable-package gate and these 
 | Charger | telegraph then ram, sidestep makes it hit the wall and stun, generator depth gates |
 | Flow | level bonus grows with depth, a new game resets the run, blood falls and is capped |
 | Renderer | draws a textured wall, red flash and shake, works at desktop / portrait / landscape / ultrawide sizes with a sprite in the camera's face |
+| HUD data | shots vs pellets, per-level split and reset, feed cap and expiry, who hurt you and from where, objective order, map shows only what was seen, damaged settings storage |
 | **Bot** | a scripted player walks 6 seeds × 4 depths to the exit, fetching keys in order, asserting it is never inside a wall |
 
 ## Not covered (manual or browser only)

@@ -7,6 +7,7 @@ window.gameInterop = {
     _reload: false,   // edge
     _pause: false,    // edge
     _mute: false,     // edge
+    _map: false,      // edge: toggle the full map
     _forcePause: false, // edge: focus/tab/pointer lost — pauses but never un-pauses
     _touch: false,    // set on the first touch; switches the UI to touch controls
     _tf: 0, _ts: 0,   // touch stick: forward / strafe, -1..1
@@ -40,7 +41,16 @@ window.gameInterop = {
         for (const ev of ['pointerdown', 'keydown', 'touchstart']) window.addEventListener(ev, g.unlockAudio);
 
         window.addEventListener('keydown', e => {
-            if (e.repeat) return;
+            const screen = document.querySelector('.screen'); // a menu is open
+            // typing a seed or dragging a slider must not trigger game keys (Esc still goes back)
+            if (e.target.matches?.('input') && e.code !== 'Escape' && !(screen && e.target.type !== 'range' && /^Arrow(Up|Down)$/.test(e.code))) return;
+            // a key still held from the fight must not press the button that just got focus
+            if (e.repeat) { if (e.code === 'Space' || e.code === 'Enter') e.preventDefault(); return; }
+            if (screen && (e.code === 'ArrowUp' || e.code === 'ArrowDown')) {
+                g.moveFocus(screen, e.code === 'ArrowDown' ? 1 : -1);
+                e.preventDefault();
+                return;
+            }
             g._keys[e.code] = true;
             if (e.code === 'Digit1') g._weapon = 1;
             if (e.code === 'Digit2') g._weapon = 2;
@@ -50,6 +60,8 @@ window.gameInterop = {
             if (e.code === 'KeyR') g._reload = true;
             if (e.code === 'KeyM') g._mute = true;
             if (e.code === 'KeyP' || e.code === 'Escape') g._pause = true;
+            if (screen) return; // menus keep the browser's own Tab, Space and arrows
+            if (e.code === 'Tab') { g._map = true; e.preventDefault(); }
             if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); // no page scroll
         });
         window.addEventListener('keyup', e => { g._keys[e.code] = false; });
@@ -85,7 +97,7 @@ window.gameInterop = {
     },
 
     // Touch: left half of the screen is a floating move stick, right half drags to look.
-    // On-screen buttons carry data-touch="fire|weapon|pause"; the FIRE thumb can keep dragging to aim.
+    // On-screen buttons carry data-touch="fire|weapon|pause|map"; the FIRE thumb can keep dragging to aim.
     initTouch() {
         const g = window.gameInterop;
         const STICK = 55, LOOK = 2.4; // stick radius in px; look speed relative to mouse pixels
@@ -97,6 +109,7 @@ window.gameInterop = {
                     const kind = btn.dataset.touch;
                     if (kind === 'weapon') g._weapon = -1;
                     if (kind === 'pause') g._pause = true;
+                    if (kind === 'map') g._map = true;
                     if (kind === 'fire') {
                         g._fire = true;
                         g._fireId = t.identifier;
@@ -139,13 +152,37 @@ window.gameInterop = {
         document.addEventListener('touchcancel', end);
     },
 
+    // ↑ ↓ walk through the controls of the open menu.
+    moveFocus(screen, step) {
+        const items = [...screen.querySelectorAll('button, input')].filter(el => el.offsetParent && !el.disabled);
+        if (!items.length) return;
+        const at = items.indexOf(document.activeElement);
+        items[at < 0 ? (step > 0 ? 0 : items.length - 1) : (at + step + items.length) % items.length].focus();
+    },
+
+    // Called on every screen change, once Blazor has drawn it: focus the marked control so keys and screen readers land there.
+    focusScreen() {
+        setTimeout(() => document.querySelector('.screen [data-focus]')?.focus({ preventScroll: true }), 0);
+    },
+
+    // RGBA pixels generated in C# → an image URL the DOM can show.
+    imageUrl(bytes, w, h) {
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const ctx = c.getContext('2d'), img = ctx.createImageData(w, h);
+        img.data.set(bytes);
+        ctx.putImageData(img, 0, 0);
+        return c.toDataURL();
+    },
+
     // Menus need the cursor back.
     releasePointer() {
         if (document.pointerLockElement) document.exitPointerLock();
     },
 
     // One interop round-trip per frame: the input rides along with the Tick call.
-    // [forward, strafe, keyTurn, mouseDx, fire, weaponEdge, reloadEdge, pauseEdge, muteEdge, viewW, viewH, forcePauseEdge, mouseDy]
+    // [forward, strafe, keyTurn, mouseDx, fire, weaponEdge, reloadEdge, pauseEdge, muteEdge, viewW, viewH, forcePauseEdge, mouseDy, mapEdge]
     readInput() {
         const g = window.gameInterop;
         const k = g._keys;
@@ -159,10 +196,10 @@ window.gameInterop = {
         const fire = g._fire || k['Space'] || k['ControlLeft'];
         const out = [fwd, strafe, turn, g._mouseDx, fire ? 1 : 0, g._weapon,
             g._reload ? 1 : 0, g._pause ? 1 : 0, g._mute ? 1 : 0, window.innerWidth, window.innerHeight,
-            g._forcePause ? 1 : 0, g._mouseDy];
+            g._forcePause ? 1 : 0, g._mouseDy, g._map ? 1 : 0];
         g._mouseDx = g._mouseDy = 0;
         g._weapon = 0;
-        g._reload = g._pause = g._mute = g._forcePause = false;
+        g._reload = g._pause = g._mute = g._forcePause = g._map = false;
         return out;
     },
 
@@ -184,6 +221,7 @@ window.gameInterop = {
 
     _ac: null, _master: null, _music: null, _musicTimer: null, _pendingMusic: null,
     _muted: false,
+    _sfx: null, _sfxVol: 1, _musicVol: 1, // volume sliders, 0..1
 
     // Browsers only allow audio after a user gesture, so the context is created on the first one.
     unlockAudio() {
@@ -196,9 +234,20 @@ window.gameInterop = {
         g._master.gain.value = g._muted ? 0 : 0.6;
         g._master.connect(g._ac.destination);
         g._music = g._ac.createGain();
-        g._music.gain.value = 0.55;
         g._music.connect(g._master);
+        g._sfx = g._ac.createGain();
+        g._sfx.connect(g._master);
+        g.setVolumes(g._sfxVol, g._musicVol);
         if (g._pendingMusic !== null) g.startMusic(g._pendingMusic);
+    },
+
+    setVolumes(sfx, music) {
+        const g = window.gameInterop;
+        g._sfxVol = sfx;
+        g._musicVol = music;
+        if (!g._ac) return;
+        g._sfx.gain.value = sfx;
+        g._music.gain.value = 0.55 * music;
     },
 
     isMuted() {
@@ -242,7 +291,7 @@ window.gameInterop = {
             node = lp;
         }
         node.connect(gain);
-        gain.connect(out || g._master);
+        gain.connect(out || g._sfx);
         osc.start(t);
         osc.stop(t + dur + 0.02);
     },
@@ -264,7 +313,7 @@ window.gameInterop = {
         gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
         src.connect(filter);
         filter.connect(gain);
-        gain.connect(out || g._master);
+        gain.connect(out || g._sfx);
         src.start(t, Math.random() * 0.5, dur + 0.02);
     },
 

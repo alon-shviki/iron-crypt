@@ -9,14 +9,17 @@ Layout of the game code in `IronCrypt.Client/` and where the tuning knobs live. 
 | `Game/Engine.cs` | Core loop: `Tick`, player movement + wall collision, door state machine, pickup collection, exit, seeds (`NewGame`, `NextLevel`, `SeedFromText`, `LevelSeed`). Emits `Sfx` events into `Sounds`. |
 | `Game/Engine.Combat.cs` | `WeaponDef` table, magazines + reloads, weapon switching, `RayToWall`, `Hurt` (armor), item effects, score. |
 | `Game/Engine.Enemies.cs` | `EnemyDef` table, AI state machine, flow-field pathfinding, `HitScan`, `Damage`, blood droplets. |
+| `Game/Engine.Stats.cs` | What the UI reads: run and per-level statistics, event feed, hit marker, damage source and direction, objective. |
 | `Game/Level.cs` | Cell grid, door open/timer arrays, `Blocks` / `BlocksSight`, `LineOfSight`, `FromRows` (text maps for tests). |
 | `Game/LevelGenerator.cs` | Seeded generator + `Flood` (BFS distance field, also used for pathfinding and by tests). |
-| `Game/Renderer.cs` | Framebuffer, floor/ceiling, wall raycasting, minimap, damage tint, shake, `SizeFor`. |
+| `Game/Renderer.cs` | Framebuffer, floor/ceiling, wall raycasting, damage tint, shake, `SizeFor`. |
 | `Game/Renderer.Sprites.cs` | Billboards (pickups, exit, enemies, blood): project, depth-sort, draw against the wall z-buffer. |
-| `Game/Renderer.Weapon.cs` | First-person weapon, muzzle flash, crosshair. |
+| `Game/Renderer.Weapon.cs` | First-person weapon, muzzle flash. |
+| `Game/Renderer.Hud.cs` | Crosshair, hit marker, damage direction, minimap, full map. |
 | `Game/Art*.cs` | All pixels: wall/door textures, pickup, enemy and weapon sprites (`Painter` = tiny pixel canvas). |
-| `Pages/Game.razor` | Game states, the `Tick` entry point, DOM HUD, portal score submit/leaderboard. |
-| `Components/*.razor` | Presentational overlays — parameters in, `EventCallback`s out. |
+| `Pages/Game.razor` | Game states, the `Tick` entry point, portal score submit/leaderboard. |
+| `Pages/Settings.cs`, `Pages/Sprites.cs` | Saved preferences; sprites as image URLs for the DOM. |
+| `Components/*.razor` | HUD and screens — parameters in, `EventCallback`s out. |
 | `wwwroot/js/gameInterop.js` | rAF loop, input (keyboard, mouse + pointer lock, touch), canvas blit, WebAudio synth + music. |
 
 `Game/` is headless: it only fills arrays and lists, so `IronCrypt.Tests` drives it directly (including rendering a frame).
@@ -24,7 +27,7 @@ Layout of the game code in `IronCrypt.Client/` and where the tuning knobs live. 
 ## Frame flow
 
 ```
-rAF (JS) ── Tick(timestamp, input[12]) ──▶ Game.razor
+rAF (JS) ── Tick(timestamp, input[14]) ──▶ Game.razor
                                              ├─ Engine.Tick(dt, PlayerInput)      simulation
                                              ├─ Renderer.Render(engine) → byte[]  RGBA framebuffer
                                              └─ gameInterop.present(bytes, w, h, soundIds)
@@ -76,12 +79,13 @@ Deterministic per `(seed, depth)`; the level seed is `seed * 31 + depth * 7919`.
 | Map size, room count, enemy count/mix, drop rates | `LevelGenerator.Generate` / `Populate` |
 | Mouse sensitivity, key turn speed | constants in `Pages/Game.razor` |
 | Touch stick radius, touch look speed | `initTouch()` in `gameInterop.js` |
-| Field of view, minimap size | constants in `Renderer.cs` |
+| Field of view, minimap size | constants in `Renderer.cs`, `Renderer.Hud.cs` |
+| Feed length, marker and indicator times | constants in `Engine.Stats.cs` |
 | Sound design, music generator | `sfx()` / `startMusic()` in `gameInterop.js` |
 
 ## Tests
 
-`IronCrypt.Tests/EngineTests.cs` — 56 tests, all headless (full list in [[Tech/Testing]]): movement/collision (incl. a 20k-step random walk that must never end in a wall), generator determinism, **solvability of 1,200 generated levels** (keys reachable before their doors, exit reachable), door jambs, spawn placement, doors/keys/exit, weapons and reloads, pickups, armor, enemy sight/hearing/pathfinding/doors, a 40-second simulation per seed asserting nobody is ever inside a wall, and a **bot that plays 6 seeds × 4 depths to the exit**.
+`IronCrypt.Tests/EngineTests.cs` — 62 tests, all headless (full list in [[Tech/Testing]]): movement/collision (incl. a 20k-step random walk that must never end in a wall), generator determinism, **solvability of 1,200 generated levels** (keys reachable before their doors, exit reachable), door jambs, spawn placement, doors/keys/exit, weapons and reloads, pickups, armor, enemy sight/hearing/pathfinding/doors, a 40-second simulation per seed asserting nobody is ever inside a wall, and a **bot that plays 6 seeds × 4 depths to the exit**.
 
 ## Known limits
 

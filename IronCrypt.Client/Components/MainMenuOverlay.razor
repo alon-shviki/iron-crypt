@@ -1,50 +1,52 @@
-<div class="menu-overlay">
-    <div class="menu-logo">IRON CRYPT</div>
-    @if (LoggedInUser != null)
-    {
-        <p class="menu-greeting">Welcome back, <span>@LoggedInUser</span>!</p>
-    }
-    else
-    {
-        <p class="menu-sub">Descend. Find the keys. Clear the garrison. Reach the exit.</p>
-    }
-    <span class="menu-tip-wrap">
-        <span class="menu-hint-chip">ⓘ How to play</span>
-        <span class="menu-tip"><b>WASD</b> move · <b>mouse</b> looks (up and down too), <b>←/→</b> turn · <b>click</b> or <b>Space</b> fire · <b>1–4</b> or <b>Q</b> weapons · <b>R</b> reload · <b>M</b> mute · <b>P</b>/<b>Esc</b> pause. Aim for the head. Bullets bounce once off walls — bank shots, long shots, spin shots and multi-kills pay bonus points. Doors open as you approach; colored doors need their key. On a phone: left thumb moves, right thumb looks.</span>
-    </span>
-    <div class="menu-seed">
-        <label for="seed">Seed</label>
-        <input id="seed" maxlength="24" placeholder="random" autocomplete="off" spellcheck="false" @bind="_seed" @bind:event="oninput" />
+<div class="screen title-screen">
+    <div class="title-main">
+        <h1><img class="logo" src="@Sprites.Logo" alt="Iron Crypt" /></h1>
+        <p class="lead">Find the keys, clear the garrison and get to the exit. Then go one level deeper.</p>
+
+        <nav class="menu-list">
+            <button class="primary" data-lock data-focus @onclick="() => OnStart.InvokeAsync(_seed)">Descend</button>
+            <button @onclick="OnCodex">Codex<small>Controls, weapons, enemies</small></button>
+            <button @onclick="OnLeaderboard">Leaderboard<small>Top scores</small></button>
+            <button @onclick="OnSettings">Settings<small>Mouse, sound, effects</small></button>
+        </nav>
+
+        <div class="field">
+            <label for="seed">Seed</label>
+            <input id="seed" maxlength="24" placeholder="random" autocomplete="off" spellcheck="false" aria-describedby="seed-help" @bind="_seed" @bind:event="oninput" />
+            <small id="seed-help">The same word or number always builds the same crypts.</small>
+        </div>
+
+        <p class="title-foot">
+            @if (HighScore > 0)
+            {
+                <span>Best score <b>@HighScore.ToString("N0")</b></span>
+            }
+            @if (LoggedInUser != null)
+            {
+                <span>Signed in as <b>@LoggedInUser</b></span>
+            }
+            else
+            {
+                <span>Sign in at the portal to save scores</span>
+            }
+        </p>
     </div>
-    <div class="menu-buttons">
-        <span class="menu-tip-wrap">
-            <button class="btn-normal" data-lock @onclick="() => OnStart.InvokeAsync(_seed)">Start Game</button>
-            <span class="menu-tip">Leave the seed empty for a fresh crypt, or type any word or number to replay the same one.</span>
-        </span>
-        <span class="menu-tip-wrap">
-            <button @onclick="OnLeaderboard">Leaderboard</button>
-            <span class="menu-tip">Top scores across every player.</span>
-        </span>
-    </div>
-    @if (LoggedInUser != null)
-    {
-        <div class="signed-in-badge"><span class="signed-in-dot"></span>Signed in as <b>@LoggedInUser</b></div>
-    }
-    else
-    {
-        <p class="menu-sub" style="font-size:0.85rem;color:#64748b">Sign in at the portal to save scores</p>
-    }
-    @if (HighScore > 0)
-    {
-        <p class="menu-best">Best score: @HighScore.ToString("N0")</p>
-    }
+
+    <aside class="title-foe">
+        <img src="@Sprites.Enemies[_foe]" alt="" />
+        <h2>@_foe</h2>
+        <p>@CodexOverlay.EnemyTips[_foe]</p>
+    </aside>
 </div>
 
 @code {
     [Parameter] public string? LoggedInUser { get; set; }
     [Parameter] public int HighScore { get; set; }
     [Parameter] public EventCallback<string> OnStart { get; set; }
+    [Parameter] public EventCallback OnCodex { get; set; }
+    [Parameter] public EventCallback OnSettings { get; set; }
     [Parameter] public EventCallback OnLeaderboard { get; set; }
 
     private string _seed = "";
+    private readonly EnemyKind _foe = Random.Shared.GetItems(Enum.GetValues<EnemyKind>(), 1)[0]; // a different one each visit
 }

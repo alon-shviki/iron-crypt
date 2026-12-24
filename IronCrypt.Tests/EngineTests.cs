@@ -1,4 +1,5 @@
 using IronCrypt.Client.Game;
+using IronCrypt.Client.Pages;
 
 namespace IronCrypt.Tests;
 
@@ -948,5 +949,91 @@ public class EngineTests
         e.SpawnEnemy(EnemyKind.Tank, e.Px + 0.4, e.Py + 0.6); // a sprite right in the camera's face, partly off-screen
         e.Pickups.Add(new Pickup { Kind = PickupKind.KeyRed, X = e.Px + 1, Y = e.Py + 1 });
         r.Render(e); // must not throw at any size
+    }
+
+    // ── HUD data: stats, feed, hit marker, damage direction, map ──
+
+    [Fact]
+    public void Stats_CountShotsNotPellets_AndSplitPerLevel()
+    {
+        var e = NewEngine(Hall);
+        e.SpawnEnemy(EnemyKind.Tank, 3.5, 1.5)!.Cooldown = 99;
+        e.Owned[1] = true;
+        e.Weapon = 1;
+        e.Tick(0.016, new PlayerInput { Fire = true }); // seven pellets, one trigger pull
+        Assert.Equal((1, 1, 100), (e.Run.Shots, e.Run.Hits, e.Run.Accuracy));
+        Assert.True(e.HitMarker > 0 && !e.HitWasKill);
+
+        e.LoadLevel(Level.FromRows(Room));
+        Assert.Equal((0, 0), (e.ThisLevel.Shots, e.ThisLevel.Accuracy)); // the new level starts at zero…
+        Assert.Equal(1, e.Run.Shots);                                    // …the run does not
+        e.NewGame(3);
+        Assert.Equal(default, e.Run);
+    }
+
+    [Fact]
+    public void Feed_LogsKills_IsCapped_AndExpires()
+    {
+        var e = NewEngine(Hall);
+        e.Damage(e.SpawnEnemy(EnemyKind.Grunt, 4.5, 1.5)!, 999);
+        Assert.Equal("Grunt +100", e.Feed.Single().Text);
+        Assert.True(e.HitWasKill);
+        for (var i = 0; i < 10; i++) e.Damage(e.SpawnEnemy(EnemyKind.Grunt, 4.5, 1.5)!, 999);
+        Assert.Equal(Engine.FeedMax, e.Feed.Count);
+        var version = e.FeedVersion;
+        Run(e, Engine.FeedTime + 0.1, default);
+        Assert.Empty(e.Feed);
+        Assert.NotEqual(version, e.FeedVersion);
+    }
+
+    [Fact]
+    public void Hurt_RemembersWhoAndWhere()
+    {
+        var e = NewEngine(Hall);
+        e.SpawnEnemy(EnemyKind.Grunt, e.Px + 0.7, e.Py);
+        Run(e, 1, default);
+        Assert.Equal("a Grunt", e.HurtBy);
+        Assert.True(e.HurtX > e.Px);
+        Assert.True(e.HurtDirection > 0);
+    }
+
+    [Fact]
+    public void Objective_FollowsTheKeys()
+    {
+        var e = NewEngine();
+        Assert.Equal("Reach the exit", e.Objective);
+        e.Pickups.Add(new Pickup { Kind = PickupKind.KeyRed, X = 1.5, Y = 1.5 });
+        Assert.Equal("Find the red key", e.Objective);
+        e.Pickups.Add(new Pickup { Kind = PickupKind.KeyBlue, X = 1.5, Y = 1.5 });
+        Assert.Equal("Find the blue key", e.Objective);
+    }
+
+    [Fact]
+    public void Map_RemembersOnlyWhatWasSeen_AndDraws()
+    {
+        var e = new Engine();
+        e.NewGame(5);
+        var r = new Renderer();
+        r.Render(e);
+        var seen = e.Level.Seen.Count(s => s);
+        Assert.InRange(seen, 1, e.Level.Cells.Length / 2);
+        var before = (uint[])r.Fb.Clone();
+        foreach (var (w, h) in new[] { (320, 200), (200, 440) })
+        {
+            r.Resize(w, h);
+            r.ShowMap = true;
+            r.Render(e);
+        }
+        Assert.NotEqual(before, r.Fb);
+        Assert.Equal(seen, e.Level.Seen.Count(s => s)); // opening the map reveals nothing by itself
+    }
+
+    [Fact]
+    public void Settings_SurviveBadStorage()
+    {
+        Assert.Equal(100, Settings.Parse(null).Sensitivity);
+        Assert.Equal(100, Settings.Parse("not json").SfxVolume);
+        Assert.Equal((300, 0), (Settings.Parse("{\"Sensitivity\":99999,\"MusicVolume\":-5}").Sensitivity, Settings.Parse("{\"MusicVolume\":-5}").MusicVolume));
+        Assert.True(Settings.Parse(new Settings { InvertY = true }.ToJson()).InvertY);
     }
 }

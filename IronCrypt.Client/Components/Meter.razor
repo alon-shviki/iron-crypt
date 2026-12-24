@@ -1,0 +1,11 @@
+<div class="meter">
+    <span>@Label</span>
+    <div class="bar"><i style="--v:@((int)Math.Clamp(Value / Max * 100, 2, 100))"></i></div>
+    <b>@Value</b>
+</div>
+
+@code {
+    [Parameter] public string Label { get; set; } = "";
+    [Parameter] public double Value { get; set; }
+    [Parameter] public double Max { get; set; } = 100;
+}

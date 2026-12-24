@@ -59,6 +59,9 @@ public partial class Engine
     private void OnLevelLoaded()
     {
         Enemies.Clear();
+        _levelStart = Run;
+        Feed.Clear();
+        FeedVersion++;
         Blood.Clear();
         Missiles.Clear();
         Explosions.Clear();
@@ -159,14 +162,14 @@ public partial class Engine
 
         if (!def.Ranged)
         {
-            if (dist <= def.Range + 0.35) Hurt(damage); // stepping back during the windup dodges it
+            if (dist <= def.Range + 0.35) Hurt(damage, NameOf(en), en.X, en.Y); // stepping back during the windup dodges it
             return;
         }
 
         Sounds.Add(Sfx.EnemyShot);
         if (!Level.LineOfSight(en.X, en.Y, Px, Py)) return; // ducked behind cover during the windup
         var hitChance = Math.Clamp(0.85 - dist * 0.06, 0.25, 0.85);
-        if (_rnd.NextDouble() < hitChance) Hurt(damage);
+        if (_rnd.NextDouble() < hitChance) Hurt(damage, NameOf(en), en.X, en.Y);
     }
 
     private void TickCharge(Enemy en, EnemyDef def, double dt)
@@ -189,7 +192,7 @@ public partial class Engine
             (en.X, en.Y) = (nx, ny);
             var reach = def.Radius + PlayerRadius + 0.1;
             if ((Px - nx) * (Px - nx) + (Py - ny) * (Py - ny) > reach * reach) continue;
-            Hurt((int)(def.Damage * (1 + DamagePerDepth * Math.Max(0, Depth - 1))));
+            Hurt((int)(def.Damage * (1 + DamagePerDepth * Math.Max(0, Depth - 1))), NameOf(en), en.X, en.Y);
             en.State = EnemyState.Chase;
             en.Cooldown = def.Rest;
             return;
@@ -324,11 +327,13 @@ public partial class Engine
         var def = EnemyDefs[(int)en.Kind];
         en.Hp -= damage;
         OnEnemyHit(en);
+        MarkHit(kill: en.Hp <= 0);
         if (en.Hp <= 0)
         {
             en.State = EnemyState.Dead;
             Kills++;
             Score += def.Score;
+            Log($"{en.Kind} +{def.Score}");
             Sounds.Add(Sfx.EnemyDie);
             AwardTricks(hit);
             return;

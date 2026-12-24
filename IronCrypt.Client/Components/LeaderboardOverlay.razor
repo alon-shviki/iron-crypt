@@ -1,45 +1,46 @@
-<div class="overlay-panel">
-    <div class="panel-header">
-        <span class="panel-title">LEADERBOARD</span>
-        <button class="btn-back" @onclick="OnBack">← Back</button>
-    </div>
-    <div style="padding: 24px; overflow-y: auto; flex: 1;">
-        @if (Loading)
-        {
-            <p style="color:#64748b; font-family: monospace;">Loading...</p>
-        }
-        else if (Entries == null)
-        {
-            <p style="color:#ef4444; font-family: monospace;">Could not load leaderboard.</p>
-        }
-        else if (Entries.Count == 0)
-        {
-            <p style="color:#64748b; font-family: monospace;">No scores yet — be the first!</p>
-        }
-        else
-        {
-            <table class="leaderboard-table">
-                <thead>
-                    <tr><th>#</th><th>Player</th><th>Score</th><th>Kills</th><th>Depth</th><th>Date</th></tr>
-                </thead>
-                <tbody>
-                    @for (var i = 0; i < Entries.Count; i++)
-                    {
-                        var entry = Entries[i];
-                        var rank = i + 1;
-                        var rankClass = rank == 1 ? "rank-gold" : rank == 2 ? "rank-silver" : rank == 3 ? "rank-bronze" : "";
-                        <tr class="@(entry.Username == LoggedInUser ? "row-self" : "")">
-                            <td class="@rankClass">@rank</td>
-                            <td>@entry.Username</td>
-                            <td>@entry.Value.ToString("N0")</td>
-                            <td>@entry.Kills</td>
-                            <td>@entry.Level</td>
-                            <td>@entry.PlayedAt.ToLocalTime().ToString("MMM d")</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        }
+<div class="screen">
+    <div class="panel wide">
+        <header>
+            <h1>Leaderboard</h1>
+            <button data-focus @onclick="OnBack">Back</button>
+        </header>
+        <div class="panel-body">
+            @if (Loading)
+            {
+                <p class="note" role="status">Loading scores…</p>
+            }
+            else if (Entries == null)
+            {
+                <p class="note bad" role="alert">Could not reach the portal, so there are no scores to show.</p>
+                <button @onclick="OnRetry">Try again</button>
+            }
+            else if (Entries.Count == 0)
+            {
+                <p class="note">No scores yet. Finish a run while signed in to take first place.</p>
+            }
+            else
+            {
+                <table class="score-table">
+                    <thead>
+                        <tr><th>#</th><th>Player</th><th>Score</th><th>Kills</th><th>Depth</th><th class="date">Date</th></tr>
+                    </thead>
+                    <tbody>
+                        @for (var i = 0; i < Entries.Count; i++)
+                        {
+                            var entry = Entries[i];
+                            <tr class="@(i < 3 ? $"rank-{i + 1}" : "") @(entry.Username == LoggedInUser ? "self" : "")">
+                                <td>@(i + 1)</td>
+                                <td>@entry.Username@(entry.Username == LoggedInUser ? " (you)" : "")</td>
+                                <td>@entry.Value.ToString("N0")</td>
+                                <td>@entry.Kills</td>
+                                <td>@entry.Level</td>
+                                <td class="date">@entry.PlayedAt.ToLocalTime().ToString("MMM d")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
     </div>
 </div>
 
@@ -47,5 +48,6 @@
     [Parameter] public bool Loading { get; set; }
     [Parameter] public List<LeaderboardEntry>? Entries { get; set; }
     [Parameter] public string? LoggedInUser { get; set; }
+    [Parameter] public EventCallback OnRetry { get; set; }
     [Parameter] public EventCallback OnBack { get; set; }
 }

@@ -14,6 +14,8 @@ Built from the owner's 8-phase plan (Nov 2026). New work goes in as GitHub issue
 
 - [x] Vertical look, headshots, trickshots (ricochets, long/spin shots, multi-kills), rocket launcher, charger enemy (issue #19)
 
+- [x] UI overhaul: corner HUD, full map, hit and damage feedback, codex, settings, run statistics
+
 ## Next (open as issues when picked up)
 
 - Playtest on a real phone; tune touch stick radius and look speed

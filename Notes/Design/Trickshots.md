@@ -27,4 +27,4 @@ Reward *how* you kill, not just how many: the score chase gets a skill ceiling w
 
 ## Ideas
 
-A combo multiplier for chained kills and on-screen hit markers are open GitHub issues (#8). Possible future tricks: kill while a charger is mid-charge, kill with your own ricochet after dodging, point-blank shotgun kill.
+A combo multiplier for chained kills is an open GitHub issue (#8; its hit marker is done). Possible future tricks: kill while a charger is mid-charge, kill with your own ricochet after dodging, point-blank shotgun kill.

@@ -6,66 +6,51 @@
 
 <PageTitle>Iron Crypt</PageTitle>
 
-<div class="game-container">
+<div class="game-container @(_state == GameState.Paused ? "paused" : "")">
     <canvas id="view" data-lock></canvas>
 
-    <div class="hud-fps">@_fpsText</div>
-    <button class="hud-mute" title="Mute (M)" @onclick="ToggleMute">@(_muted ? "🔇" : "🔊")</button>
-
-    @if (_state is GameState.Playing or GameState.Paused or GameState.LevelDone)
+    @if (_ready)
     {
-        <div class="hud-top">@_hudText</div>
-        <div class="hud-user">@_hudUserText</div>
-        <div class="hud-bar">
-            <span class="hud-health">✚ @_engine.Health</span>
-            <span class="hud-armor">⛨ @_engine.Armor</span>
-            <span class="hud-ammo">@_ammoText</span>
-            <span class="hud-score">@_engine.Score.ToString("N0")</span>
-        </div>
-        @if (_state == GameState.Playing && _engine.MessageTime > 0)
+        @if (_settings.ShowFps)
         {
-            <div class="hud-msg">@_engine.Message</div>
+            <div class="hud-fps">@_fpsText</div>
         }
-        @if (_state == GameState.Playing)
+
+        @if (_state is GameState.Playing or GameState.Paused)
         {
-            @* shown only on touch devices (body.touch) — gameInterop.js reads the data-touch attributes *@
-            <div class="touch-controls">
-                <button class="touch-pause" data-touch="pause">❙❙</button>
-                <button class="touch-weapon" data-touch="weapon">⇄</button>
-                <button class="touch-fire" data-touch="fire">FIRE</button>
-            </div>
+            <Hud Engine="_engine" MapOpen="_renderer.ShowMap" Live="@(_state == GameState.Playing)" />
         }
-    }
 
-    @if (_state == GameState.MainMenu)
-    {
-        <MainMenuOverlay LoggedInUser="@_loggedInUser" HighScore="@_highScore"
-                         OnStart="StartGame" OnLeaderboard="ShowLeaderboard" />
-    }
-
-    @if (_state == GameState.Paused)
-    {
-        <PauseOverlay Depth="@_engine.Depth" Seed="@_engine.Seed" OnResume="Resume" OnMainMenu="BackToMenu" />
-    }
-
-    @if (_state == GameState.LevelDone)
-    {
-        <LevelCompleteOverlay Depth="@_engine.Depth" Kills="@_engine.Kills" Bonus="@(Engine.LevelBonus * _engine.Depth)"
-                              Score="@_engine.Score" OnContinue="NextLevel" />
-    }
-
-    @if (_state == GameState.Leaderboard)
-    {
-        <LeaderboardOverlay Loading="@_leaderboardLoading" Entries="@_leaderboard" LoggedInUser="@_loggedInUser"
-                            OnBack="BackToMenu" />
-    }
-
-    @if (_state == GameState.GameOver)
-    {
-        <GameOverOverlay Depth="@_engine.Depth" Kills="@_engine.Kills" Seed="@_engine.Seed"
-                         Score="@_engine.Score" HighScore="@_highScore" LoggedInUser="@_loggedInUser" PersonalBest="@_personalBest"
-                         OnRetry="() => StartGame(_engine.Seed.ToString())" OnNewRun="@(() => StartGame(""))"
-                         OnLeaderboard="ShowLeaderboard" OnMainMenu="BackToMenu" />
+        @switch (_state)
+        {
+            case GameState.MainMenu:
+                <MainMenuOverlay LoggedInUser="@_loggedInUser" HighScore="@_highScore" OnStart="StartGame"
+                                 OnCodex="() => OpenPanel(GameState.Codex)" OnSettings="() => OpenPanel(GameState.Settings)" OnLeaderboard="ShowLeaderboard" />
+                break;
+            case GameState.Paused:
+                <PauseOverlay Engine="_engine" OnResume="Resume" OnCodex="() => OpenPanel(GameState.Codex)"
+                              OnSettings="() => OpenPanel(GameState.Settings)" OnMainMenu="BackToMenu" />
+                break;
+            case GameState.LevelDone:
+                <LevelCompleteOverlay Engine="_engine" OnContinue="NextLevel" />
+                break;
+            case GameState.GameOver:
+                <GameOverOverlay Engine="_engine" HighScore="@_highScore" NewBest="@_newBest" LoggedInUser="@_loggedInUser"
+                                 PersonalBest="@_personalBest" SaveState="@_saveState"
+                                 OnRetry="() => StartGame(_engine.Seed.ToString())" OnNewRun="@(() => StartGame(""))"
+                                 OnLeaderboard="ShowLeaderboard" OnMainMenu="BackToMenu" />
+                break;
+            case GameState.Leaderboard:
+                <LeaderboardOverlay Loading="@_leaderboardLoading" Entries="@_leaderboard" LoggedInUser="@_loggedInUser"
+                                    OnRetry="LoadLeaderboardAsync" OnBack="ClosePanel" />
+                break;
+            case GameState.Codex:
+                <CodexOverlay OnBack="ClosePanel" />
+                break;
+            case GameState.Settings:
+                <SettingsOverlay Settings="_settings" Muted="@_muted" OnChanged="ApplySettings" OnToggleMute="ToggleMute" OnBack="ClosePanel" />
+                break;
+        }
     }
 </div>
 
@@ -77,17 +62,21 @@
     private IJSInProcessRuntime _js = default!;
     private DotNetObjectReference<Game> _dotNetRef = default!;
 
-    private enum GameState { MainMenu, Playing, Paused, LevelDone, GameOver, Leaderboard }
+    private enum GameState { MainMenu, Playing, Paused, LevelDone, GameOver, Leaderboard, Codex, Settings }
     private GameState _state = GameState.MainMenu;
+    private GameState _returnTo = GameState.MainMenu; // where Back leads from the leaderboard, codex and settings
     private double _stateTime;
+    private bool _ready;                              // settings loaded and sprites handed to the DOM
+    private Settings _settings = new();
 
     private string? _jwtToken;
     private string? _loggedInUser;
-    private string _hudUserText = "";
 
     private List<LeaderboardEntry>? _leaderboard;
     private bool _leaderboardLoading;
     private List<PersonalBestEntry>? _personalBest;
+    private SaveState _saveState;
+    private bool _newBest;
 
     private readonly Engine _engine = new();
     private readonly Renderer _renderer = new();
@@ -97,10 +86,7 @@
     private double _lastTimestamp;
     private bool _loopStarted;
 
-    // HUD strings — rebuilt only when a value they show changes, never per frame
-    private string _hudText = "";
-    private string _ammoText = "";
-    private object? _hudKey;
+    private object? _hudKey; // every value the HUD shows — the DOM is touched only when it changes, never per frame
     private string _fpsText = "";
     private int _frames;
     private double _fpsWindow;
@@ -120,12 +106,17 @@
         {
             _jwtToken = savedToken;
             _loggedInUser = ParseUsernameFromJwt(savedToken);
-            _hudUserText = _loggedInUser == null ? "" : $"◉ {_loggedInUser}";
         }
+
+        _settings = Settings.Parse(await JS.InvokeAsync<string?>("localStorage.getItem", Settings.Key));
+        ApplySettings();
+        Sprites.Load(_js);
+        _ready = true;
 
         await JS.InvokeVoidAsync("gameInterop.initInput");
         await JS.InvokeVoidAsync("gameInterop.startLoop", _dotNetRef);
         StateHasChanged();
+        _js.InvokeVoid("gameInterop.focusScreen");
     }
 
     [JSInvokable]
@@ -153,12 +144,18 @@
                     Pause();
                     return;
                 }
+                if (p[13] != 0)
+                {
+                    _renderer.ShowMap = !_renderer.ShowMap;
+                    StateHasChanged();
+                }
+                var mouse = MouseSensitivity * _settings.Sensitivity / 100.0;
                 _engine.Tick(dt, new PlayerInput
                 {
                     Forward = p[0],
                     Strafe = p[1],
-                    Turn = p[2] * KeyTurnSpeed * Math.Min(dt, Engine.MaxDt) + p[3] * MouseSensitivity,
-                    Look = -p[12] * MouseSensitivity, // mouse/finger up = look up
+                    Turn = p[2] * KeyTurnSpeed * Math.Min(dt, Engine.MaxDt) + p[3] * mouse,
+                    Look = (_settings.InvertY ? p[12] : -p[12]) * mouse, // mouse/finger up = look up
                     Fire = p[4] != 0,
                     Weapon = (int)p[5],
                     Reload = p[6] != 0,
@@ -176,15 +173,26 @@
                 break;
 
             case GameState.MainMenu:
-            case GameState.Leaderboard:
                 _engine.Angle += dt * 0.15; // slow look-around behind the menu
+                break;
+
+            case GameState.Leaderboard:
+            case GameState.Codex:
+            case GameState.Settings:
+                if (p[7] != 0)
+                {
+                    ClosePanel();
+                    return;
+                }
+                if (_returnTo == GameState.Paused) return; // the run is on hold underneath
+                if (_returnTo == GameState.MainMenu) _engine.Angle += dt * 0.15;
                 break;
         }
 
         // one call carries the finished frame and the ids of every sound the engine raised this tick
         var sounds = _engine.Sounds.Count == 0 ? null : _engine.Sounds.Select(s => (int)s).ToArray();
         _engine.Sounds.Clear();
-        _renderer.Overlay = _state is not (GameState.MainMenu or GameState.Leaderboard);
+        _renderer.Overlay = _state == GameState.Playing;
         _js.InvokeVoid("gameInterop.present", _renderer.Render(_engine), _renderer.W, _renderer.H, sounds);
 
         CountFrame(dt);
@@ -200,19 +208,32 @@
         if (state != GameState.Playing) _js.InvokeVoid("gameInterop.releasePointer");
         RefreshHud();
         StateHasChanged();
+        _js.InvokeVoid("gameInterop.focusScreen");
+    }
+
+    private void OpenPanel(GameState panel)
+    {
+        _returnTo = _state;
+        SetState(panel);
+    }
+
+    private void ClosePanel() => SetState(_returnTo);
+
+    private void ApplySettings()
+    {
+        _renderer.Effects = _settings.Effects;
+        _js.InvokeVoid("gameInterop.setVolumes", _settings.SfxVolume / 100.0, _settings.MusicVolume / 100.0);
+        _js.InvokeVoid("localStorage.setItem", Settings.Key, _settings.ToJson());
+        StateHasChanged();
     }
 
     private void RefreshHud()
     {
-        var key = (_engine.Depth, _engine.HasRedKey, _engine.HasBlueKey, _engine.MessageTime > 0, _engine.Message,
-            _engine.Health, _engine.Armor, (_engine.Weapon, _engine.Mag[_engine.Weapon], _engine.Reserve, _engine.ReloadLeft > 0), _engine.Score);
+        var key = (_engine.Depth, _engine.HasRedKey, _engine.HasBlueKey, _engine.MessageTime > 0, _engine.Message, _engine.FeedVersion,
+            (_engine.Health, _engine.Armor, _engine.Score, _engine.Kills),
+            (_engine.Weapon, _engine.Mag[_engine.Weapon], _engine.Bullets, _engine.Shells, _engine.Rockets, _engine.ReloadLeft > 0));
         if (key.Equals(_hudKey)) return;
         _hudKey = key;
-        _hudText = $"Depth {_engine.Depth} · Seed {_engine.Seed}"
-            + (_engine.HasRedKey ? " · RED KEY" : "") + (_engine.HasBlueKey ? " · BLUE KEY" : "");
-        _ammoText = _engine.ReloadLeft > 0
-            ? $"{_engine.Gun.Name}  RELOADING"
-            : $"{_engine.Gun.Name}  {_engine.Mag[_engine.Weapon]} / {_engine.Reserve}";
         StateHasChanged();
     }
 
@@ -225,7 +246,7 @@
         _fpsText = $"{_frames / _fpsWindow:0} FPS";
         _frames = 0;
         _fpsWindow = 0;
-        StateHasChanged();
+        if (_settings.ShowFps) StateHasChanged();
     }
 
     // ── flow ──
@@ -236,6 +257,7 @@
         var seed = string.IsNullOrWhiteSpace(seedText) ? Random.Shared.Next(1, 1_000_000) : Engine.SeedFromText(seedText);
         _engine.NewGame(seed);
         _personalBest = null;
+        _renderer.ShowMap = false;
         _js.InvokeVoid("gameInterop.setPaused", false);
         StartMusic();
         SetState(GameState.Playing);
@@ -244,6 +266,7 @@
     private void NextLevel()
     {
         _engine.NextLevel();
+        _renderer.ShowMap = false;
         StartMusic();
         SetState(GameState.Playing);
     }
@@ -265,18 +288,20 @@
     {
         _js.InvokeVoid("gameInterop.stopMusic");
         _js.InvokeVoid("gameInterop.setPaused", false);
-        if (_state != GameState.Leaderboard) _engine.NewGame(Random.Shared.Next(1, 1_000_000)); // fresh backdrop
+        _engine.NewGame(Random.Shared.Next(1, 1_000_000)); // fresh backdrop
         SetState(GameState.MainMenu);
     }
 
     private void EndRun()
     {
         _js.InvokeVoid("gameInterop.stopMusic");
-        if (_engine.Score > _highScore)
+        _newBest = _engine.Score > _highScore;
+        if (_newBest)
         {
             _highScore = _engine.Score;
             _js.InvokeVoid("localStorage.setItem", "ic_highscore", _highScore.ToString());
         }
+        _saveState = _jwtToken == null ? SaveState.Guest : SaveState.Saving;
         SetState(GameState.GameOver);
         if (_jwtToken != null) _ = SubmitAndRefreshAsync();
     }
@@ -294,7 +319,12 @@
 
     private async Task ShowLeaderboard()
     {
-        SetState(GameState.Leaderboard);
+        OpenPanel(GameState.Leaderboard);
+        await LoadLeaderboardAsync();
+    }
+
+    private async Task LoadLeaderboardAsync()
+    {
         _leaderboardLoading = true;
         _leaderboard = null;
         StateHasChanged();
@@ -309,20 +339,21 @@
 
     private async Task SubmitAndRefreshAsync()
     {
-        await SubmitScoreAsync();
+        _saveState = await SubmitScoreAsync() ? SaveState.Saved : SaveState.Failed;
+        StateHasChanged();
         await FetchPersonalBestAsync();
         StateHasChanged();
     }
 
-    private async Task SubmitScoreAsync()
+    private async Task<bool> SubmitScoreAsync()
     {
         var request = new HttpRequestMessage(HttpMethod.Post, "api/scores")
         {
             Content = JsonContent.Create(new { Value = _engine.Score, Kills = _engine.Kills, Level = _engine.Depth })
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _jwtToken);
-        try { await Http.SendAsync(request); }
-        catch { /* silent — score submission must never crash the game */ }
+        try { return (await Http.SendAsync(request)).IsSuccessStatusCode; }
+        catch { return false; } // score submission must never crash the game — the game-over screen says it failed
     }
 
     private async Task FetchPersonalBestAsync()

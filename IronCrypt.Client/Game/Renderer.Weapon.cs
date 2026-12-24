@@ -1,6 +1,6 @@
 namespace IronCrypt.Client.Game;
 
-// First-person overlay: the held weapon (sway, recoil, reload dip), its muzzle flash and the crosshair.
+// First-person overlay: the held weapon (sway, recoil, reload dip), and its muzzle flash. Crosshair: Renderer.Hud.cs.
 public partial class Renderer
 {
     private readonly uint[][] _weaponTex = new uint[Engine.Weapons.Length][];
@@ -31,14 +31,7 @@ public partial class Renderer
         }
         Blit(_weaponTex[e.Weapon], left, top, size);
 
-        // crosshair
-        var cx = W / 2;
-        var cy = H / 2;
-        var white = Art.Rgb(240, 240, 240);
-        FillRect(cx - 4, cy, 3, 1, white);
-        FillRect(cx + 2, cy, 3, 1, white);
-        FillRect(cx, cy - 4, 1, 3, white);
-        FillRect(cx, cy + 2, 1, 3, white);
+        DrawCrosshair(e);
     }
 
     /// <summary>Nearest-neighbour scaled sprite straight onto the screen, skipping transparent texels.</summary>

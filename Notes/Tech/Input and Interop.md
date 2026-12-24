@@ -28,6 +28,7 @@ A **busy guard** in the loop skips a frame instead of queueing overlapping ticks
 | 9, 10 | viewport width, height (drives the internal resolution) |
 | 11 | forced pause, edge (focus, visibility or pointer lock lost) |
 | 12 | vertical mouse/touch-look delta in pixels (negative = up) |
+| 13 | toggle full map, edge (Tab / MAP button) |
 
 "Edge" values are latched in JS and cleared when read, so a quick tap between frames is never lost.
 
@@ -37,7 +38,11 @@ Pointer lock on the canvas. Any element with `data-lock` (the canvas, Start, Res
 
 ## Touch
 
-`initTouch()` tracks touches by identifier: left half = move stick (radius 55 px, anchored at the touch-down point), right half = look drag (2.4 × mouse pixels), buttons carry `data-touch="fire|weapon|pause"`. The FIRE thumb doubles as the look finger. The first touch adds `body.touch`, which reveals the buttons and hides the cursor.
+`initTouch()` tracks touches by identifier: left half = move stick (radius 55 px, anchored at the touch-down point), right half = look drag (2.4 × mouse pixels), buttons carry `data-touch="fire|weapon|pause|map"`. The FIRE thumb doubles as the look finger. The first touch adds `body.touch`, which reveals the buttons and hides the cursor.
+
+## Keys in menus
+
+While a `.screen` element is open, `↑` `↓` move focus and Tab/Space keep their browser meaning. Keys typed in an `<input>` never reach the game (typing an "m" in the seed used to mute it), except `Esc`. `focusScreen()` focuses the `[data-focus]` element after each screen change.
 
 ## Focus loss
 
@@ -49,4 +54,4 @@ Pointer lock on the canvas. Any element with `data-lock` (the canvas, Start, Res
 
 ## Local storage keys
 
-`jwt` (portal), `ic_highscore`, `ic_muted`.
+`jwt` (portal), `ic_highscore`, `ic_muted`, `ic_settings` (JSON, see `Pages/Settings.cs`).
