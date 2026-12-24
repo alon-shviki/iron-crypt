@@ -7,11 +7,15 @@ namespace IronCrypt.Client.Game;
 public partial class Renderer
 {
     public const double PlaneLen = 0.66;   // tan(fov/2) — ~66° horizontal field of view
-    public const int MiniCells = 21;       // minimap shows this many cells across, centered on the player
-    public const int MiniScale = 2;        // pixels per cell
 
     /// <summary>False hides the weapon, crosshair and minimap — used for the title-screen backdrop.</summary>
     public bool Overlay = true;
+
+    /// <summary>Full-level map over the view.</summary>
+    public bool ShowMap;
+
+    /// <summary>False = no screen shake and only a faint damage flash (the "reduce effects" setting).</summary>
+    public bool Effects = true;
 
     public int W { get; private set; }
     public int H { get; private set; }
@@ -60,7 +64,7 @@ public partial class Renderer
     public byte[] Render(Engine e)
     {
         // screen shake: the whole horizon jitters for as long as the engine says (hits taken, shotgun blasts)
-        var shake = e.Shake > 0 ? (int)(Math.Sin(e.Time * 95) * Math.Min(6, e.Shake * 28)) : 0;
+        var shake = Effects && e.Shake > 0 ? (int)(Math.Sin(e.Time * 95) * Math.Min(6, e.Shake * 28)) : 0;
         var scale = W / (2 * PlaneLen); // wall height in pixels at distance 1
         // looking up or down slides the horizon (y-shearing) — cheap, and exact for where the crosshair points
         var horizon = H / 2 + shake + (int)(e.Pitch * scale);
@@ -74,7 +78,8 @@ public partial class Renderer
             DrawMinimap(e);
         }
         if (e.Dead) Tint(0.5);
-        else if (e.HurtFlash > 0) Tint(Math.Min(0.45, e.HurtFlash * 1.3));
+        else if (e.HurtFlash > 0) Tint(Math.Min(Effects ? 0.45 : 0.12, e.HurtFlash * 1.3));
+        if (Overlay && ShowMap) DrawFullMap(e);
 
         Buffer.BlockCopy(Fb, 0, Pixels, 0, Pixels.Length);
         return Pixels;
@@ -134,6 +139,7 @@ public partial class Renderer
                 }
 
                 cell = lvl.At(mx, my);
+                if (lvl.InBounds(mx, my)) lvl.Seen[my * lvl.W + mx] = true;
                 if (cell == Cell.Floor) continue;
 
                 if (Cell.IsDoor(cell))
@@ -179,41 +185,6 @@ public partial class Renderer
                 p += W;
             }
         }
-    }
-
-    private void DrawMinimap(Engine e)
-    {
-        var lvl = e.Level;
-        var ox = W - MiniCells * MiniScale - 4;
-        var oy = 4;
-        var half = MiniCells / 2;
-        var cx = (int)e.Px;
-        var cy = (int)e.Py;
-
-        for (var j = 0; j < MiniCells; j++)
-        {
-            for (var i = 0; i < MiniCells; i++)
-            {
-                var gx = cx + i - half;
-                var gy = cy + j - half;
-                uint color = lvl.At(gx, gy) switch
-                {
-                    Cell.Floor => gx == lvl.ExitX && gy == lvl.ExitY ? Art.Rgb(60, 220, 110) : Art.Rgb(14, 14, 18),
-                    Cell.Door => Art.Rgb(190, 190, 120),
-                    Cell.DoorRed => Art.Rgb(220, 50, 50),
-                    Cell.DoorBlue => Art.Rgb(60, 120, 240),
-                    _ => Art.Rgb(84, 84, 96),
-                };
-                FillRect(ox + i * MiniScale, oy + j * MiniScale, MiniScale, MiniScale, color);
-            }
-        }
-
-        // player dot + a pixel showing where they face
-        var pxc = ox + half * MiniScale;
-        var pyc = oy + half * MiniScale;
-        FillRect(pxc, pyc, MiniScale, MiniScale, Art.Rgb(255, 255, 255));
-        FillRect(pxc + (int)Math.Round(Math.Cos(e.Angle) * 3), pyc + (int)Math.Round(Math.Sin(e.Angle) * 3),
-            MiniScale, MiniScale, Art.Rgb(250, 204, 21));
     }
 
     /// <summary>Damage flash: push every pixel toward red by k (0..1).</summary>

@@ -1,13 +1,32 @@
-<div class="menu-overlay">
-    <h1 style="color:#ef4444">YOU DIED</h1>
-    <p style="color:#94a3b8">Depth @Depth &nbsp;|&nbsp; @Kills kills &nbsp;|&nbsp; Seed @Seed</p>
-    <p style="color:#ffffff">Score: @Score.ToString("N0")</p>
-    <p style="color:#f59e0b">Best: @HighScore.ToString("N0")</p>
-    @if (LoggedInUser != null && PersonalBest is { Count: > 0 })
-    {
-        <div class="personal-best">
-            <div class="personal-best-title">YOUR BEST RUNS</div>
-            <table class="personal-best-table">
+<div class="screen">
+    <div class="panel">
+        <h1 class="bad" tabindex="-1" data-focus>You died</h1>
+        <p class="lead">Killed by @(Engine.HurtBy) on depth @Engine.Depth.</p>
+        <p class="total">
+            <b>@Engine.Score.ToString("N0")</b>
+            @if (NewBest)
+            {
+                <span class="badge">New best</span>
+            }
+            else
+            {
+                <span>Best @HighScore.ToString("N0")</span>
+            }
+        </p>
+        <StatGrid Stats="Engine.Run" />
+        <p class="save-state @SaveState.ToString().ToLowerInvariant()" role="status">
+            @(SaveState switch
+            {
+                SaveState.Saving => "Saving score…",
+                SaveState.Saved => "Score saved to the portal.",
+                SaveState.Failed => "Could not save the score. Sign in again at the portal before the next run.",
+                _ => "Playing as a guest. Sign in at the portal to save scores.",
+            })
+        </p>
+        @if (LoggedInUser != null && PersonalBest is { Count: > 0 })
+        {
+            <table class="score-table compact">
+                <caption>Your best runs</caption>
                 <tbody>
                     @foreach (var run in PersonalBest)
                     {
@@ -20,24 +39,23 @@
                     }
                 </tbody>
             </table>
+        }
+        <div class="menu-list two">
+            <button class="primary" data-lock @onclick="OnNewRun">New crypt</button>
+            <button data-lock @onclick="OnRetry">Retry seed @Engine.Seed</button>
+            <button @onclick="OnLeaderboard">Leaderboard</button>
+            <button @onclick="OnMainMenu">Main menu</button>
         </div>
-    }
-    <div class="menu-buttons">
-        <button class="btn-normal" data-lock @onclick="OnRetry">Retry This Seed</button>
-        <button data-lock @onclick="OnNewRun">New Crypt</button>
-        <button @onclick="OnLeaderboard">Leaderboard</button>
-        <button @onclick="OnMainMenu">Main Menu</button>
     </div>
 </div>
 
 @code {
-    [Parameter] public int Depth { get; set; }
-    [Parameter] public int Kills { get; set; }
-    [Parameter] public int Seed { get; set; }
-    [Parameter] public int Score { get; set; }
+    [Parameter] public Engine Engine { get; set; } = default!;
     [Parameter] public int HighScore { get; set; }
+    [Parameter] public bool NewBest { get; set; }
     [Parameter] public string? LoggedInUser { get; set; }
     [Parameter] public List<PersonalBestEntry>? PersonalBest { get; set; }
+    [Parameter] public SaveState SaveState { get; set; }
     [Parameter] public EventCallback OnRetry { get; set; }
     [Parameter] public EventCallback OnNewRun { get; set; }
     [Parameter] public EventCallback OnLeaderboard { get; set; }

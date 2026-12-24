@@ -1,17 +1,17 @@
-<div class="menu-overlay">
-    <h1 style="color:#4ade80">DEPTH @Depth CLEARED</h1>
-    <p style="color:#94a3b8">@Kills kills &nbsp;|&nbsp; +@Bonus.ToString("N0") bonus</p>
-    <p style="color:#ffffff">Score: @Score.ToString("N0")</p>
-    <div class="menu-buttons">
-        <button class="btn-normal" data-lock @onclick="OnContinue">Descend →</button>
+<div class="screen">
+    <div class="panel">
+        <h1 class="good" tabindex="-1" data-focus>Depth @Engine.Depth cleared</h1>
+        <p class="lead">Clear bonus <b>+@((Engine.LevelBonus * Engine.Depth).ToString("N0"))</b>, included below.</p>
+        <StatGrid Stats="Engine.ThisLevel" Enemies="Engine.Enemies.Count" />
+        <p class="total">Run total <b>@Engine.Score.ToString("N0")</b></p>
+        <div class="menu-list">
+            <button class="primary" data-lock @onclick="OnContinue">Descend to depth @(Engine.Depth + 1)</button>
+        </div>
+        <p class="seed-line">Health @Engine.Health and armor @Engine.Armor carry over. Fire also continues.</p>
     </div>
-    <p class="menu-sub" style="font-size:0.85rem;color:#64748b">It gets worse down there.</p>
 </div>
 
 @code {
-    [Parameter] public int Depth { get; set; }
-    [Parameter] public int Kills { get; set; }
-    [Parameter] public int Bonus { get; set; }
-    [Parameter] public int Score { get; set; }
+    [Parameter] public Engine Engine { get; set; } = default!;
     [Parameter] public EventCallback OnContinue { get; set; }
 }

@@ -1,0 +1,14 @@
+@* The same six numbers on the pause, level-complete and game-over screens. *@
+<dl class="stat-grid">
+    <div><dt>Time</dt><dd>@(((int)Stats.Time / 60).ToString("00")):@(((int)Stats.Time % 60).ToString("00"))</dd></div>
+    <div><dt>Kills</dt><dd>@Stats.Kills@(Enemies > 0 ? $"/{Enemies}" : "")</dd></div>
+    <div><dt>Accuracy</dt><dd>@Stats.Accuracy%</dd></div>
+    <div><dt>Headshot kills</dt><dd>@Stats.Headshots</dd></div>
+    <div><dt>Trick bonuses</dt><dd>@Stats.Tricks</dd></div>
+    <div><dt>Score</dt><dd>@Stats.Score.ToString("N0")</dd></div>
+</dl>
+
+@code {
+    [Parameter] public RunStats Stats { get; set; }
+    [Parameter] public int Enemies { get; set; }
+}

@@ -1,15 +1,22 @@
-<div class="menu-overlay">
-    <h1 style="color:#fde68a">PAUSED</h1>
-    <p style="color:#94a3b8">Depth @Depth &nbsp;|&nbsp; Seed @Seed</p>
-    <div class="menu-buttons">
-        <button class="btn-normal" data-lock @onclick="OnResume">Resume</button>
-        <button @onclick="OnMainMenu">Main Menu</button>
+<div class="screen">
+    <div class="panel">
+        <h1>Paused</h1>
+        <p class="lead">Depth @Engine.Depth. @Engine.Objective.</p>
+        <StatGrid Stats="Engine.Run" />
+        <div class="menu-list">
+            <button class="primary" data-lock data-focus @onclick="OnResume">Resume</button>
+            <button @onclick="OnCodex">Codex</button>
+            <button @onclick="OnSettings">Settings</button>
+            <button class="danger" @onclick="OnMainMenu">Abandon run<small>The score is not saved</small></button>
+        </div>
+        <p class="seed-line">Seed @Engine.Seed</p>
     </div>
 </div>
 
 @code {
-    [Parameter] public int Depth { get; set; }
-    [Parameter] public int Seed { get; set; }
+    [Parameter] public Engine Engine { get; set; } = default!;
     [Parameter] public EventCallback OnResume { get; set; }
+    [Parameter] public EventCallback OnCodex { get; set; }
+    [Parameter] public EventCallback OnSettings { get; set; }
     [Parameter] public EventCallback OnMainMenu { get; set; }
 }

@@ -1,0 +1,138 @@
+@* Reference pages. Every number is read from the engine's own tables, so the codex cannot drift from the game. *@
+<div class="screen">
+    <div class="panel wide">
+        <header>
+            <h1>Codex</h1>
+            <button data-focus @onclick="OnBack">Back</button>
+        </header>
+        <nav class="tabs">
+            @foreach (var tab in Enum.GetValues<Page>())
+            {
+                <button aria-pressed="@(tab == _page ? "true" : "false")" @onclick="() => _page = tab">@tab</button>
+            }
+        </nav>
+        <div class="panel-body">
+            @switch (_page)
+            {
+                case Page.Controls:
+                    <table class="keys">
+                        <tbody>
+                            <tr><th><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></th><td>Move</td></tr>
+                            <tr><th>Mouse, <kbd>←</kbd><kbd>→</kbd></th><td>Look and turn</td></tr>
+                            <tr><th>Click, <kbd>Space</kbd></th><td>Fire</td></tr>
+                            <tr><th><kbd>1</kbd> to <kbd>4</kbd>, <kbd>Q</kbd></th><td>Pick or cycle weapons</td></tr>
+                            <tr><th><kbd>R</kbd></th><td>Reload early (an empty gun reloads itself)</td></tr>
+                            <tr><th><kbd>Tab</kbd></th><td>Open or close the full map</td></tr>
+                            <tr><th><kbd>Esc</kbd>, <kbd>P</kbd></th><td>Pause</td></tr>
+                            <tr><th><kbd>M</kbd></th><td>Mute</td></tr>
+                        </tbody>
+                    </table>
+                    <p class="note">On a phone, drag on the left half to move and on the right half to look. Doors open as you walk up to them; red and blue doors need their key.</p>
+                    break;
+
+                case Page.Weapons:
+                    <div class="cards">
+                        @for (var i = 0; i < Engine.Weapons.Length; i++)
+                        {
+                            var gun = Engine.Weapons[i];
+                            <article>
+                                <img src="@Sprites.Weapons[i]" alt="" />
+                                <div>
+                                    <h2>@gun.Name</h2>
+                                    <p>@WeaponTips[i]</p>
+                                    <Meter Label="Damage" Value="gun.Damage * gun.Pellets" Max="120" />
+                                    <Meter Label="Shots/s" Value="Math.Round(1 / gun.Cooldown, 1)" Max="10.6" />
+                                    <Meter Label="Magazine" Value="gun.MagSize" Max="50" />
+                                    <Meter Label="Reload s" Value="gun.ReloadTime" Max="2.2" />
+                                </div>
+                            </article>
+                        }
+                    </div>
+                    break;
+
+                case Page.Enemies:
+                    <div class="cards">
+                        @foreach (var kind in Enum.GetValues<EnemyKind>())
+                        {
+                            var def = Engine.EnemyDefs[(int)kind];
+                            <article>
+                                <img src="@Sprites.Enemies[kind]" alt="" />
+                                <div>
+                                    <h2>@kind <small>@def.Score pts</small></h2>
+                                    <p>@EnemyTips[kind]</p>
+                                    <Meter Label="Health" Value="def.Hp" Max="180" />
+                                    <Meter Label="Damage" Value="def.Damage" Max="30" />
+                                    <Meter Label="Speed" Value="def.Charges ? Engine.ChargeSpeed : def.Speed" Max="8" />
+                                </div>
+                            </article>
+                        }
+                    </div>
+                    <p class="note">Numbers are for depth 1. Each depth adds @Pct(Engine.HpPerDepth) health and @Pct(Engine.DamagePerDepth) damage.</p>
+                    break;
+
+                case Page.Items:
+                    <div class="cards small">
+                        @foreach (var (kind, name, text) in Items)
+                        {
+                            <article>
+                                <img src="@Sprites.Pickups[kind]" alt="" />
+                                <div><h2>@name</h2><p>@text</p></div>
+                            </article>
+                        }
+                    </div>
+                    <p class="note">Anything you have no room for stays on the floor for later.</p>
+                    break;
+
+                case Page.Tricks:
+                    <table class="keys">
+                        <tbody>
+                            <tr><th>Headshot</th><td>Kill with a hit to the top quarter of the body. Headshots deal double damage.</td><td>+@Engine.HeadshotBonus</td></tr>
+                            <tr><th>Bank shot</th><td>Kill with a bullet that bounced off a wall. Every bullet bounces once.</td><td>+@Engine.BankShotBonus</td></tr>
+                            <tr><th>Long shot</th><td>Kill from @Engine.LongShotRange cells or more. Bounces count toward the distance.</td><td>+@Engine.LongShotBonus</td></tr>
+                            <tr><th>Spin shot</th><td>Kill right after a fast full turn.</td><td>+@Engine.SpinShotBonus</td></tr>
+                            <tr><th>Double kill</th><td>Two kills with one shot or blast.</td><td>+@Engine.DoubleKillBonus</td></tr>
+                            <tr><th>Multi kill</th><td>Each kill from the third on.</td><td>+@Engine.MultiKillBonus</td></tr>
+                        </tbody>
+                    </table>
+                    <p class="note">Bonuses stack when one kill earns several.</p>
+                    break;
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private enum Page { Controls, Weapons, Enemies, Items, Tricks }
+    private Page _page;
+
+    [Parameter] public EventCallback OnBack { get; set; }
+
+    private static string Pct(double share) => $"{share * 100:0}%";
+
+    private static readonly string[] WeaponTips =
+    {
+        "Accurate, and it never runs dry.",
+        "Seven pellets. Brutal up close, useless at range.",
+        "Shares its bullets with the pistol and eats them fast.",
+        "Splash damage, and that includes you. Keep your distance.",
+    };
+
+    public static readonly Dictionary<EnemyKind, string> EnemyTips = new()
+    {
+        [EnemyKind.Grunt] = "Raises its claws before it swipes. Step back and it misses.",
+        [EnemyKind.Shooter] = "Aims before it fires. Break its line of sight and the shot is wasted.",
+        [EnemyKind.Tank] = "Slow and barely flinches. Circle it and keep firing.",
+        [EnemyKind.Charger] = "Runs in a straight line. Sidestep, let it hit the wall, then shoot.",
+    };
+
+    private static readonly (PickupKind, string, string)[] Items =
+    {
+        (PickupKind.Health, "Medkit", "+25 health"),
+        (PickupKind.Armor, "Armor", "+50, soaks half of each hit"),
+        (PickupKind.Bullets, "Bullets", "+30 for pistol and chaingun"),
+        (PickupKind.Shells, "Shells", "+8 for the shotgun"),
+        (PickupKind.Rockets, "Rockets", "+4 for the launcher"),
+        (PickupKind.KeyBlue, "Blue key", "Opens the blue door, found from depth 2"),
+        (PickupKind.KeyRed, "Red key", "Opens the red door in front of the exit"),
+    };
+}

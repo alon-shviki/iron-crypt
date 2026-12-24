@@ -1,0 +1,58 @@
+<div class="screen">
+    <div class="panel wide">
+        <header>
+            <h1>Settings</h1>
+            <button data-focus @onclick="OnBack">Back</button>
+        </header>
+        <div class="panel-body">
+            <fieldset>
+                <legend>Look</legend>
+                <label class="setting">
+                    <span>Mouse and touch sensitivity</span>
+                    <input type="range" min="20" max="300" step="10" @bind="Settings.Sensitivity" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync" />
+                    <output>@Settings.Sensitivity%</output>
+                </label>
+                <label class="setting">
+                    <span>Invert vertical look</span>
+                    <input type="checkbox" @bind="Settings.InvertY" @bind:after="OnChanged.InvokeAsync" />
+                </label>
+            </fieldset>
+            <fieldset>
+                <legend>Sound</legend>
+                <label class="setting">
+                    <span>Effects volume</span>
+                    <input type="range" min="0" max="100" step="5" @bind="Settings.SfxVolume" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync" />
+                    <output>@Settings.SfxVolume%</output>
+                </label>
+                <label class="setting">
+                    <span>Music volume</span>
+                    <input type="range" min="0" max="100" step="5" @bind="Settings.MusicVolume" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync" />
+                    <output>@Settings.MusicVolume%</output>
+                </label>
+                <label class="setting">
+                    <span>Mute everything <kbd>M</kbd></span>
+                    <input type="checkbox" checked="@Muted" @onchange="OnToggleMute" />
+                </label>
+            </fieldset>
+            <fieldset>
+                <legend>Display</legend>
+                <label class="setting">
+                    <span>Screen shake and red damage flash</span>
+                    <input type="checkbox" @bind="Settings.Effects" @bind:after="OnChanged.InvokeAsync" />
+                </label>
+                <label class="setting">
+                    <span>Show frame rate</span>
+                    <input type="checkbox" @bind="Settings.ShowFps" @bind:after="OnChanged.InvokeAsync" />
+                </label>
+            </fieldset>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public Settings Settings { get; set; } = default!;
+    [Parameter] public bool Muted { get; set; }
+    [Parameter] public EventCallback OnChanged { get; set; }
+    [Parameter] public EventCallback OnToggleMute { get; set; }
+    [Parameter] public EventCallback OnBack { get; set; }
+}

@@ -24,6 +24,7 @@ public class Level
     public readonly int W, H;
     public readonly byte[] Cells;
     public readonly float[] DoorOpen;   // 0 = closed .. 1 = fully slid open (door cells only)
+    public readonly bool[] Seen;        // cells the player has looked at or passed near — what the full map shows
     public readonly float[] DoorTimer;  // seconds until an open door starts closing
     public double StartX, StartY, StartAngle;
     public int ExitX = -1, ExitY = -1;
@@ -36,6 +37,7 @@ public class Level
         H = h;
         Cells = new byte[w * h];
         DoorOpen = new float[w * h];
+        Seen = new bool[w * h];
         DoorTimer = new float[w * h];
     }
 

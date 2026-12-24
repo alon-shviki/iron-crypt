@@ -6,7 +6,7 @@ All sound is synthesized with WebAudio in `gameInterop.js`: no audio files, no l
 
 Browsers block audio until a user gesture, so `unlockAudio()` is bound to the first `pointerdown`, `keydown` or `touchstart` and creates the `AudioContext` then. Music requested earlier waits in `_pendingMusic`. Pausing calls `suspend()` (the music scheduler's clock freezes with it); resuming calls `resume()`; hiding the tab suspends immediately.
 
-Mute is a master gain of 0, persisted in `localStorage["ic_muted"]`, toggled with `M` or the speaker icon.
+Mute is a master gain of 0, persisted in `localStorage["ic_muted"]`, toggled with `M` or in Settings. Effects and music each have their own gain under the master, driven by the volume sliders (`setVolumes`, saved in `ic_settings`).
 
 ## Effects
 

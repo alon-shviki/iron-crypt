@@ -26,8 +26,10 @@ Orbit Break uses a violet/teal palette; Iron Crypt is deliberately red/amber so 
 
 ## UI
 
-Menus reuse Orbit Break's overlay layout and class names (`menu-overlay`, `menu-buttons`, tooltips on hover) recolored for the crypt. The HUD is DOM text over the canvas, rebuilt only when a value changes.
+Dark iron plates: square corners, a thin rust-brown border, a dark inner groove. Blood red is reserved for the one primary action on a screen, amber for selection and focus, cream for numbers and headings. Colors are CSS variables at the top of `app.css`.
+
+Icons and portraits are the game's own sprites (`Pages/Sprites.cs` turns them into image URLs at startup), and the logo is generated in `Art.Ui.cs`. Screens and HUD layout: [[Design/Controls and UI]].
 
 ## Where to change things
 
-Textures: `Art.cs`. Pickup/exit sprites: `Art.Sprites.cs`. Enemies: `Art.Enemies.cs`. Weapons: `Art.Weapons.cs`. UI colors: `wwwroot/css/app.css`.
+Textures: `Art.cs`. Pickup/exit sprites: `Art.Sprites.cs`. Enemies: `Art.Enemies.cs`. Weapons: `Art.Weapons.cs`. Logo and pistol icon: `Art.Ui.cs`. UI colors: `wwwroot/css/app.css`.

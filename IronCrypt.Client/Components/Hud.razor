@@ -1,0 +1,101 @@
+@* DOM half of the HUD. The parent re-renders it only when a value it shows changes; timed effects are CSS animations. *@
+@if (Engine.Health <= LowHealth)
+{
+    <div class="low-health"></div>
+}
+
+<div class="hud-block hud-status">
+    <div class="hud-depth">Depth @Engine.Depth</div>
+    <div class="hud-objective">@Engine.Objective</div>
+    <div class="hud-tally"><b>@Engine.Score.ToString("N0")</b> pts <span>@Engine.ThisLevel.Kills/@Engine.Enemies.Count killed</span></div>
+    @if (Engine.HasBlueKey || Engine.HasRedKey)
+    {
+        <div class="hud-keys">
+            @if (Engine.HasBlueKey)
+            {
+                <img src="@Sprites.Pickups[PickupKind.KeyBlue]" alt="Blue key" />
+            }
+            @if (Engine.HasRedKey)
+            {
+                <img src="@Sprites.Pickups[PickupKind.KeyRed]" alt="Red key" />
+            }
+        </div>
+    }
+</div>
+
+<div class="hud-feed">
+    @foreach (var line in Engine.Feed)
+    {
+        <div @key="line.Id">@line.Text</div>
+    }
+</div>
+
+@if (Live && Engine.MessageTime > 0)
+{
+    <div class="hud-msg" role="status">@Engine.Message</div>
+}
+
+@if (Engine.ReloadLeft > 0)
+{
+    <div class="hud-reload"><i style="@ReloadStyle"></i></div>
+}
+
+<div class="hud-block hud-vitals">
+    <div class="vital health @(Engine.Health <= LowHealth ? "low" : "")">
+        <img src="@Sprites.Pickups[PickupKind.Health]" alt="Health" />
+        <div class="bar"><i style="--v:@Engine.Health"></i></div>
+        <b>@Engine.Health</b>
+    </div>
+    <div class="vital armor">
+        <img src="@Sprites.Pickups[PickupKind.Armor]" alt="Armor" />
+        <div class="bar"><i style="--v:@Engine.Armor"></i></div>
+        <b>@Engine.Armor</b>
+    </div>
+</div>
+
+<div class="hud-block hud-arms">
+    <div class="hud-ammo @(Engine.Mag[Engine.Weapon] * 4 <= Engine.Gun.MagSize ? "low" : "")">
+        <span>@(Engine.ReloadLeft > 0 ? "Reloading" : Engine.Gun.Name)</span>
+        <b>@Engine.Mag[Engine.Weapon]</b><em>/ @Engine.Reserve</em>
+    </div>
+    <div class="hud-slots">
+        @for (var i = 0; i < Engine.Weapons.Length; i++)
+        {
+            <div class="slot @(i == Engine.Weapon ? "active" : "") @(Engine.Owned[i] ? "" : "empty")">
+                <small>@(i + 1)</small>
+                @if (Engine.Owned[i])
+                {
+                    <img src="@Sprites.Weapons[i]" alt="@Engine.Weapons[i].Name" />
+                }
+            </div>
+        }
+    </div>
+</div>
+
+@if (MapOpen)
+{
+    <div class="hud-map-hint">
+        <span class="exit">Exit</span><span class="door">Door</span><span class="red">Red door</span><span class="blue">Blue door</span>
+    </div>
+}
+
+@if (Live)
+{
+    @* shown only on touch devices (body.touch) — gameInterop.js reads the data-touch attributes *@
+    <div class="touch-controls">
+        <button class="touch-pause" data-touch="pause" aria-label="Pause">❙❙</button>
+        <button class="touch-map" data-touch="map">MAP</button>
+        <button class="touch-weapon" data-touch="weapon" aria-label="Next weapon">⇄</button>
+        <button class="touch-fire" data-touch="fire">FIRE</button>
+    </div>
+}
+
+@code {
+    private const int LowHealth = 25;
+
+    [Parameter] public Engine Engine { get; set; } = default!;
+    [Parameter] public bool MapOpen { get; set; }
+    [Parameter] public bool Live { get; set; }
+
+    private string ReloadStyle => FormattableString.Invariant($"animation-duration:{Engine.Gun.ReloadTime}s");
+}

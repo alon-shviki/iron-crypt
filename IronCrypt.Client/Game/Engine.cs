@@ -110,11 +110,13 @@ public partial class Engine
         if (LevelComplete || Dead) return;
         dt = Math.Min(dt, MaxDt);
         Time += dt;
+        RunTime += dt;
         MessageTime -= dt;
         _lockedCooldown -= dt;
 
         MovePlayer(dt, input);
         TickCombat(dt, input);
+        TickFeed(dt);
         TickEnemies(dt);
         TickDoors(dt);
         CollectPickups();

@@ -26,3 +26,6 @@ Product and technical choices that are not obvious from the code, with the reaso
 | **Rockets hurt the player** | A power weapon needs a cost; it stops point-blank spam in corridors. |
 | **Chargers cannot steer** | The counter (sidestep, then punish the stun) has to be learnable from one encounter. |
 | **A door may close over a corpse** | Only living bodies hold doors open; corpses have no collision. |
+| **HUD split: DOM for text, framebuffer for aim feedback** (Dec 2026) | Text stays sharp and readable at 200 px internal height; crosshair, markers and maps must line up with the view exactly. |
+| **Back returns to the previous screen** | Settings and the codex open from both the title and a paused run, and the run must survive the visit. |
+| **The full map does not pause** | Reading the map is a risk the player takes; pausing is one key away. |
