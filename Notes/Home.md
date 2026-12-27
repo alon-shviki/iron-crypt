@@ -9,7 +9,7 @@ dotnet run --project IronCrypt.Client   # → http://localhost:5310, client-only
 dotnet test IronCrypt.Tests             # headless engine tests
 ```
 
-Full portal stack (auth + leaderboard): `cd ~/Desktop/game && docker compose up`, then http://localhost:3000/iron-crypt/.
+Full portal stack (auth + leaderboard): `cd ~/Desktop/projects/game && docker compose up`, then http://localhost:3000/iron-crypt/.
 
 ## Vault Map
 
