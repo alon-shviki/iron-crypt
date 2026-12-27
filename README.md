@@ -35,7 +35,7 @@ Opens http://localhost:5310 (fixed in `Properties/launchSettings.json`, so it ne
 ### Run the full stack (with auth + leaderboard)
 
 ```bash
-cd ~/Desktop/game && docker compose up --build
+cd ~/Desktop/projects/game && docker compose up --build
 ```
 
 Visit `http://localhost:3000/iron-crypt/` (dev-only direct port: `http://localhost:8082`), or press **Play** on the Iron Crypt card in the portal.
